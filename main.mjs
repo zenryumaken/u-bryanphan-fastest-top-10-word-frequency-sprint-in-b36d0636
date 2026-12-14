@@ -93,20 +93,26 @@ function grow() {
   }
 }
 
-let i = 0;
+// At the top of the loop i points at a known separator (the one that ended
+// the previous word), past the end, or starts at -1: one unconditional step
+// skips it without re-checking that byte; further separators loop as before.
+let i = -1;
 while (true) {
+  i++;
   while (b[i] < 97) i++;
   if (i >= n) break;
   const s = i;
   let code = 0, c;
   // Pack at most the first 10 letters; a longer word is then scanned plain
   // (no per-byte arithmetic on thousands of letters) and hashed by sampling.
+  // i < e means the pack loop stopped at a separator (word done); only
+  // i === e can continue past 10 letters, so it alone gates the plain scan.
   const e = s + 10;
   while (i < e && (c = b[i]) > 96) {
     code = code * 27 + c - 96;
     i++;
   }
-  if (b[i] > 96) while (b[i] > 96) i++;
+  if (i === e) while (b[i] > 96) i++;
   const len = i - s;
   if (len < 4) {
     if (++dir[code] === 1) { ds[dn] = code; dt[dn++] = s; }
@@ -135,8 +141,12 @@ while (true) {
       if (hn > lim) grow();
       break;
     }
-    if (cd[slot] === code && ln[slot] === len &&
-        (len < 11 || b.compare(b, o - 1, o - 1 + len, s, s + len) === 0)) {
+    // At most 10 letters: the packed code determines the length (successive
+    // lengths have disjoint code ranges), so ln is only consulted for longer
+    // words, where it must precede compare() -- its ranges use the current
+    // length, so a same-hash longer word sharing this prefix must not merge.
+    if (cd[slot] === code &&
+        (len < 11 || (ln[slot] === len && b.compare(b, o - 1, o - 1 + len, s, s + len) === 0))) {
       ct[slot]++;
       break;
     }
